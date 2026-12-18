@@ -1,0 +1,1666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>HTML5 3D FPS - Tiered Weapons, Armor DAY Survival</title>
+  <style>
+    body {
+      margin: 0;
+      background: #111;
+      color: #fff;
+      font-family: sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      overflow: hidden;
+      user-select: none;
+    }
+    #gameContainer {
+      position: relative;
+      border: 2px solid #444;
+    }
+    canvas {
+      display: block;
+      background: #000;
+    }
+    #ui {
+      position: absolute;
+      top: 12px;
+      left: 15px;
+      font-size: 15px;
+      font-weight: bold;
+      text-shadow: 1px 1px 2px #000;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    #hpBarWrap {
+      width: 190px;
+      height: 14px;
+      background: rgba(0, 0, 0, 0.7);
+      border: 1px solid #888;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    #hpBar {
+      width: 100%;
+      height: 100%;
+      background: #2ecc71;
+      transition: width 0.15s, background 0.15s;
+    }
+    #gearBox {
+      position: absolute;
+      bottom: 15px;
+      left: 15px;
+      background: rgba(0, 0, 0, 0.75);
+      border: 1px solid #555;
+      padding: 7px 11px;
+      border-radius: 5px;
+      font-size: 11px;
+      line-height: 1.45;
+      pointer-events: none;
+    }
+    #ammoBox {
+      position: absolute;
+      bottom: 15px;
+      right: 18px;
+      background: rgba(0, 0, 0, 0.75);
+      border: 1px solid #666;
+      padding: 7px 13px;
+      border-radius: 5px;
+      font-size: 18px;
+      font-weight: bold;
+      pointer-events: none;
+      text-align: right;
+    }
+    #ammoTypeText {
+      font-size: 11.5px;
+      color: #f1c40f;
+      margin-top: 2px;
+    }
+    #reloadWarn {
+      font-size: 12px;
+      color: #ffeb3b;
+      height: 15px;
+    }
+    #aimBadge {
+      display: inline-block;
+      padding: 2px 8px;
+      background: rgba(231, 76, 60, 0.85);
+      border-radius: 3px;
+      font-size: 12.5px;
+      width: fit-content;
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+    .modalOverlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.86);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 10;
+    }
+    .panel {
+      background: #1c1f26;
+      border: 2px solid #555;
+      border-radius: 8px;
+      padding: 18px 22px;
+      width: 680px;
+      max-height: 445px;
+      overflow-y: auto;
+      box-shadow: 0 0 25px rgba(0,0,0,0.8);
+    }
+    .panel h2 {
+      margin: 0 0 10px;
+      font-size: 20px;
+      color: #00e5ff;
+      border-bottom: 1px solid #444;
+      padding-bottom: 8px;
+    }
+    .equipGrid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .slotCard {
+      background: #262b36;
+      border: 1px solid #666;
+      border-radius: 5px;
+      padding: 8px;
+      font-size: 12px;
+    }
+    .bagItem {
+      background: #252932;
+      border: 1px solid #444;
+      border-radius: 4px;
+      padding: 7px 10px;
+      margin-bottom: 6px;
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .campBtn {
+      background: #2c3e50;
+      border: 1px solid #5dade2;
+      color: #fff;
+      padding: 9px 14px;
+      margin: 5px 0;
+      border-radius: 5px;
+      font-size: 13.5px;
+      display: flex;
+      justify-content: space-between;
+    }
+    #controls {
+      margin-top: 10px;
+      padding: 0 10px;
+      font-size: 13px;
+      color: #bbb;
+      text-align: center;
+    }
+    .campBtn {
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s, border-color 0.15s, transform 0.15s;
+    }
+    .campBtn:hover, .campBtn:focus-visible {
+      background: #34495e;
+      border-color: #00e5ff;
+      outline: none;
+      transform: translateY(-1px);
+    }
+    #invModal { z-index: 11; }
+    /* Tactical inventory redesign */
+    .panel { width:min(900px, calc(100vw - 36px)); max-height:min(650px, calc(100vh - 36px)); padding:20px; background:linear-gradient(145deg,#171d27,#10151d); border:1px solid #3a5267; }
+    .invHeader { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #334556; margin-bottom:14px; padding-bottom:10px; }
+    .invHeader h2 { border:0; padding:0; margin:2px 0 0; letter-spacing:2px; font-size:22px; }
+    .eyebrow,.invHint { color:#6e9bb8; font-size:10px; letter-spacing:2px; font-weight:800; }
+    .invStatsBar { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:7px; margin-bottom:15px; }
+    .statTile { background:#202b38; border:1px solid #34495b; border-radius:7px; padding:9px 10px; }
+    .statTile small { display:block; color:#8298a9; font-size:9px; letter-spacing:1px; }
+    .statTile b { display:block; color:#e8f5ff; font-size:17px; margin-top:3px; }
+    .invColumns { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    .invSection { min-width:0; background:rgba(8,13,20,.45); border:1px solid #293b4b; border-radius:9px; padding:12px; }
+    .sectionTitle { display:flex; justify-content:space-between; color:#a9c5d8; font-size:10px; letter-spacing:1.4px; font-weight:800; margin:1px 0 10px; }
+    .sectionTitle span { color:#4ed9d0; }
+    .equipGrid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .slotCard { min-height:75px; background:linear-gradient(135deg,#263444,#1a2531); border:1px solid #3b5266; border-left:3px solid #607d91; border-radius:7px; padding:9px; color:#dceaf4; line-height:1.5; overflow-wrap:anywhere; }
+    .slotCard .slotName { font-weight:800; font-size:12px; margin:4px 0; }
+    .slotCard .slotType { color:#7f9caf; font-size:9px; letter-spacing:1px; }
+    .rarityTag { display:inline-block; font-size:9px; font-weight:900; letter-spacing:1px; padding:2px 6px; border-radius:4px; background:#101820; }
+    .bonusLine { color:#9fe6c1; font-size:10px; line-height:1.55; }
+    .weaponDetail { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+    .weaponStat { display:flex; justify-content:space-between; gap:8px; background:#1d2935; border-radius:5px; padding:7px 8px; font-size:10px; color:#91a8b8; }
+    .weaponStat b { color:#f2f7fb; }
+    .bagHelp { color:#8197a8; font-size:10px; margin:-3px 0 9px; }
+    .bagList { display:flex; flex-direction:column; gap:7px; max-height:390px; overflow:auto; }
+    .bagItem { margin:0; background:linear-gradient(110deg,#253343,#1a242f); border:1px solid #394d60; border-left:3px solid var(--rarity,#718096); border-radius:7px; padding:10px; gap:8px; align-items:flex-start; }
+    .bagItem strong { display:block; font-size:12px; color:#edf6fc; }
+    .bagItem small { display:block; color:#9bb0bf; font-size:10px; margin-top:4px; line-height:1.45; }
+    .equipAction { flex:none; background:#173e43; color:#9cf5e7; border:1px solid #287c78; border-radius:5px; padding:6px 9px; font-size:10px; cursor:pointer; }
+    .equipAction:hover { background:#20605e; }
+    .itemActions { display:flex; flex-direction:column; gap:5px; flex:none; }
+    .dropAction { background:#48252b; color:#ffb6bd; border:1px solid #9b4652; border-radius:5px; padding:6px 9px; font-size:10px; cursor:pointer; }
+    .dropAction:hover { background:#6b3039; }
+    .emptyBag { color:#718697; text-align:center; padding:30px 8px; border:1px dashed #34495b; border-radius:7px; font-size:12px; }
+    @media(max-width:680px) { .invColumns { grid-template-columns:1fr; } .invStatsBar { grid-template-columns:repeat(3,minmax(0,1fr)); } .bagList { max-height:220px; } .panel { padding:13px; } }
+    @media (max-width: 840px) {
+      body { justify-content: flex-start; padding-top: 8px; }
+      #gameContainer { width: calc(100vw - 12px); border-width: 1px; }
+      #gameCanvas { width: 100%; height: auto; }
+      #gearBox { left: 6px; bottom: 6px; padding: 5px 7px; font-size: 9px; }
+      #ammoBox { right: 6px; bottom: 6px; padding: 5px 7px; font-size: 14px; }
+      #ui { top: 7px; left: 8px; font-size: 12px; }
+      #hpBarWrap { width: 140px; }
+      #controls { font-size: 10px; margin-top: 5px; }
+    }
+
+    .onlineBar{position:fixed;top:10px;right:12px;z-index:50;display:flex;gap:8px;align-items:center;font:12px Arial;color:#eafaf1}
+    .onlineBar button,.onlinePanel button{background:#10251c;border:1px solid #00ff88;color:#00ff88;padding:8px 12px;cursor:pointer;font-weight:bold;border-radius:4px}
+    .onlineBar button:hover,.onlinePanel button:hover{background:#17402c}
+    .onlineModal{display:none;position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.86);align-items:center;justify-content:center;padding:16px;font-family:Arial,sans-serif;color:#eee}
+    .onlinePanel{width:min(560px,95vw);max-height:85vh;overflow:auto;background:#101914;border:1px solid #00ff88;box-shadow:0 0 30px #00ff8840;padding:22px;border-radius:8px}
+    .onlinePanel h2{color:#00ff88;margin:0 0 8px;letter-spacing:2px}.onlinePanel input{background:#080d0a;border:1px solid #527562;color:#fff;padding:10px;width:min(240px,90%);margin:8px 8px 8px 0}
+    .rankRow{display:grid;grid-template-columns:38px 1fr 70px 90px;gap:8px;padding:10px 6px;border-bottom:1px solid #26392e;font-size:13px}.rankHead{color:#8ca997;font-weight:bold}.rankNum{color:#00ff88;font-weight:bold}.onlineNote{font-size:11px;color:#8da596;line-height:1.5;margin-top:12px}
+    @media(max-width:600px){.onlineBar{top:auto;bottom:8px;right:8px}.onlineBar span{display:none}.rankRow{grid-template-columns:28px 1fr 55px 65px;font-size:11px}}
+  </style>
+</head>
+<body>
+
+<div id="gameContainer">
+  <canvas id="gameCanvas" width="800" height="500"></canvas>
+  <div id="ui">
+    <div>DAY <span id="dayText">1</span> | HP: <span id="hpText">100</span> / <span id="maxHpText">100</span></div>
+    <div id="hpBarWrap"><div id="hpBar"></div></div>
+    <div>Score: <span id="score">0</span> | Enemies Left: <span id="enemyCount">0</span></div>
+    <div id="aimBadge">ADS Aim (<span id="aimDmgText">DMG 50</span>)</div>
+  </div>
+  <div id="gearBox">
+    <div id="statSummary" style="color:#00ff88; font-weight:bold; margin-bottom:2px;">ATK 35 | DEF 0% | ROF +0%</div>
+    <div id="eqArmorText" style="color:#5dade2;">Armor: None</div>
+    <div id="eqBarrelText" style="color:#bb8fce;">Barrel: None</div>
+    <div id="eqSubText" style="color:#f5b041;">Gadget: None</div>
+  </div>
+  <div id="ammoBox">
+    <div id="weaponNameText" style="font-size:13px; color:#bdc3c7;">[Normal] Assault Rifle</div>
+    <div id="reloadWarn"></div>
+    <div><span id="magText">25</span> / <span id="reserveText">75</span></div>
+    <div id="ammoTypeText">5.56mm AR Ammo</div>
+  </div>
+
+  <!-- Inventory Modal [I] -->
+  <div id="invModal" class="modalOverlay">
+    <div class="panel">
+      <div class="invHeader"><div><div class="eyebrow">SURVIVOR LOADOUT</div><h2>FIELD INVENTORY</h2></div><div class="invHint">[I] CLOSE</div></div>
+      <div id="invStatsBar" class="invStatsBar"></div>
+      <div class="invColumns">
+        <section class="invSection"><div class="sectionTitle">EQUIPPED LOADOUT <span>ACTIVE</span></div>
+          <div class="equipGrid">
+            <div class="slotCard" id="slotWeapon"></div><div class="slotCard" id="slotArmor"></div>
+            <div class="slotCard" id="slotBarrel"></div><div class="slotCard" id="slotSub"></div>
+          </div>
+          <div class="sectionTitle">WEAPON ATTRIBUTES <span>LIVE STATS</span></div><div id="weaponDetail" class="weaponDetail"></div>
+        </section>
+        <section class="invSection"><div class="sectionTitle">BACKPACK <span id="bagCount">0 / 9</span></div>
+          <div class="bagHelp">Choose an item to equip it. Only the weapon shown in EQUIPPED LOADOUT can be used.</div><div id="bagList" class="bagList"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Camp Rest & Downtime Modal after finishing a DAY -->
+  <div id="campModal" class="modalOverlay">
+    <div class="panel">
+      <h2>DAY <span id="campDayNum">1</span> Survived! - Safe Zone</h2>
+      <p style="font-size:13px; color:#ccc; margin:4px 0 10px;">Your health has been fully restored. Use this time only to organize your equipment.</p>
+      <div id="campStatus" style="font-size:13.5px; color:#2ecc71; margin-bottom:12px; font-weight:bold;">HP fully restored.</div>
+      <div class="campBtn" role="button" tabindex="0" onclick="toggleInventory()"><span><b>[I]</b> Open Inventory</span><span>Equip / Drop Items</span></div>
+      <div class="campBtn" role="button" tabindex="0" onclick="startNextDay()" style="border-color:#00ff88; background:#1e3a2f; margin-top:10px;">
+        <span><b>[N]</b> Start Next Day</span><span>&rarr; Deploy DAY <span id="nextDayNum">2</span></span>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="onlineBar"><span id="guestLabel">GUEST</span><button onclick="openNickname()">NICKNAME</button><button onclick="openLeaderboard()">GLOBAL RANK</button></div>
+<div id="nicknameModal" class="onlineModal"><div class="onlinePanel"><h2>SURVIVOR ID</h2><p>Choose a guest nickname to display on the online leaderboard.</p><input id="nicknameInput" maxlength="20" minlength="2" placeholder="2~20 characters"><button onclick="saveNickname()">SAVE</button><p class="onlineNote">Your guest name is saved in this browser. No account is required.</p></div></div>
+<div id="leaderboardModal" class="onlineModal"><div class="onlinePanel"><h2>GLOBAL SURVIVOR RANKING</h2><p>Players who survive to a higher Day are ranked higher.</p><div class="rankRow rankHead"><span>#</span><span>PLAYER</span><span>DAY</span><span>SCORE</span></div><div id="rankRows">Loading leaderboard...</div><p id="rankStatus" class="onlineNote"></p><button onclick="loadLeaderboard()">REFRESH</button> <button onclick="closeLeaderboard()">CLOSE</button><p class="onlineNote">Guest scores are submitted from the browser, so this casual leaderboard cannot fully prevent fraudulent score submissions.</p></div></div>
+<div id="controls">[WASD] Move | [&larr; / &rarr;] Turn | [E] ADS Aim | [Space] Fire | [R] Reload | [I] Inventory</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const enemyCountEl = document.getElementById('enemyCount');
+const scoreEl = document.getElementById('score');
+const hpTextEl = document.getElementById('hpText');
+const maxHpTextEl = document.getElementById('maxHpText');
+const hpBarEl = document.getElementById('hpBar');
+const dayTextEl = document.getElementById('dayText');
+const aimBadgeEl = document.getElementById('aimBadge');
+const aimDmgTextEl = document.getElementById('aimDmgText');
+const magTextEl = document.getElementById('magText');
+const reserveTextEl = document.getElementById('reserveText');
+const ammoTypeTextEl = document.getElementById('ammoTypeText');
+const reloadWarnEl = document.getElementById('reloadWarn');
+const weaponNameTextEl = document.getElementById('weaponNameText');
+
+const statSummaryEl = document.getElementById('statSummary');
+const eqArmorTextEl = document.getElementById('eqArmorText');
+const eqBarrelTextEl = document.getElementById('eqBarrelText');
+const eqSubTextEl = document.getElementById('eqSubText');
+
+const invModalEl = document.getElementById('invModal');
+const campModalEl = document.getElementById('campModal');
+
+const SCREEN_W = canvas.width;
+const SCREEN_H = canvas.height;
+const BASE_FOV = Math.PI / 3;
+const NUM_RAYS = SCREEN_W / 2;
+const MAX_DEPTH = 28;
+
+// 26x18 Large 3D Map
+const mapRows = [
+  "11111111111111111111111111",
+  "10000000100000000100000001",
+  "10000000100000000100000001",
+  "10011100000011000000111001",
+  "10010000000011000000001001",
+  "10010000110000001100001001",
+  "10000000110000001100000001",
+  "11100000000000000000000111",
+  "10000011000011000011000001",
+  "10000011000011000011000001",
+"11100000000000000000000111",
+"10000000110000001100000001",
+"10010000110000001100001001",
+"10010000000011000000001001",
+"10011100000011000000111001",
+"10000000100000000100000001",
+"10000000100000000100000001",
+"11111111111111111111111111"
+];
+const map = mapRows.map(row => row.split('').map(Number));
+// 5 Tiers: Normal (0 stats), Uncommon (1 stat), Rare (2 stats), Epic (3 stats), Legendary (4 stats)
+const RARITIES = [
+{ rank: 0, name: 'Normal', color: '#bdc3c7', statCount: 0, mult: 1.0 },
+{ rank: 1, name: 'Uncommon', color: '#5dade2', statCount: 1, mult: 1.15 },
+{ rank: 2, name: 'Rare', color: '#2ecc71', statCount: 2, mult: 1.35 },
+{ rank: 3, name: 'Epic', color: '#bb8fce', statCount: 3, mult: 1.65 },
+{ rank: 4, name: 'Legendary', color: '#f5b041', statCount: 4, mult: 2.0 }
+];
+// 5 Weapon Definitions with Separate Ammo Types
+const WEAPON_DEFS = [
+{
+id: 'pistol',
+name: 'Pistol',
+ammoName: '9mm Pistol Ammo',
+dropAmount: 18,
+dmgMult: 0.85,
+aimDmgMult: 1.25,
+fireRate: 14,
+auto: false,
+baseMag: 12,
+initReserve: 36,
+reloadTime: 45,
+aimFov: Math.PI / 4.2,
+spread: 0.11,
+aimSpread: 0.06,
+recoil: 10,
+moveMult: 1.05
+},
+{
+id: 'ar',
+name: 'Assault Rifle',
+ammoName: '5.56mm AR Ammo',
+dropAmount: 30,
+dmgMult: 1.0,
+aimDmgMult: 1.35,
+fireRate: 9,
+auto: true,
+baseMag: 25,
+initReserve: 75,
+reloadTime: 65,
+aimFov: Math.PI / 5,
+spread: 0.12,
+aimSpread: 0.065,
+recoil: 12,
+moveMult: 1.0
+},
+{
+id: 'rifle',
+name: 'Rifle',
+ammoName: '7.62mm Rifle Ammo',
+dropAmount: 15,
+dmgMult: 1.65,
+aimDmgMult: 2.2,
+fireRate: 22,
+auto: false,
+baseMag: 10,
+initReserve: 30,
+reloadTime: 70,
+aimFov: Math.PI / 6.2,
+spread: 0.09,
+aimSpread: 0.045,
+recoil: 18,
+moveMult: 0.96
+},
+{
+id: 'sniper',
+name: 'Sniper Rifle',
+ammoName: '.50 Cal Sniper Ammo',
+dropAmount: 8,
+dmgMult: 2.9,
+aimDmgMult: 3.8,
+fireRate: 45,
+auto: false,
+baseMag: 5,
+initReserve: 15,
+reloadTime: 85,
+aimFov: Math.PI / 9.5,
+spread: 0.07,
+aimSpread: 0.032,
+recoil: 26,
+moveMult: 0.9
+},
+{
+id: 'minigun',
+name: 'Minigun',
+ammoName: 'Heavy Gatling Ammo',
+dropAmount: 75,
+dmgMult: 0.65,
+aimDmgMult: 0.85,
+fireRate: 4,
+auto: true,
+baseMag: 60,
+initReserve: 120,
+reloadTime: 95,
+aimFov: Math.PI / 4,
+spread: 0.16,
+aimSpread: 0.09,
+recoil: 7,
+moveMult: 0.78
+}
+];
+let player, enemies, items, score, day, campMode, invOpen, gunRecoil, fireCooldown, muzzleFlash, animTime, damageFlash, healFlash, floatingTexts, hitIndicators, gameOver;
+let currentFov = BASE_FOV;
+let aimProgress = 0;
+const keys = {};
+const SUPABASE_URL = 'https://ozcznhiiskfpboezlukl.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_NDVsI5fILNay7yDT8biLMg_XhoQWPGI';
+let kills = 0;
+let submittedRun = false;
+function getNickname(){ return localStorage.getItem('pss_nickname') || 'Guest'; }
+function updateGuestLabel(){ document.getElementById('guestLabel').textContent = getNickname().toUpperCase(); }
+function openNickname(){ const m=document.getElementById('nicknameModal'); document.getElementById('nicknameInput').value=getNickname()==='Guest'?'':getNickname(); m.style.display='flex'; }
+function saveNickname(){ const value=document.getElementById('nicknameInput').value.trim(); if(value.length<2||value.length>20){alert('Please enter a nickname between 2 and 20 characters.');return;} localStorage.setItem('pss_nickname',value); updateGuestLabel(); document.getElementById('nicknameModal').style.display='none'; }
+function openLeaderboard(){document.getElementById('leaderboardModal').style.display='flex';loadLeaderboard();}
+function closeLeaderboard(){document.getElementById('leaderboardModal').style.display='none';}
+async function loadLeaderboard(){
+ const box=document.getElementById('rankRows'), status=document.getElementById('rankStatus'); box.textContent='Loading leaderboard...'; status.textContent='';
+ try{const r=await fetch(`${SUPABASE_URL}/rest/v1/leaderboard?select=nickname,best_day,score,kills&order=best_day.desc,score.desc,kills.desc,created_at.asc&limit=50`,{headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${SUPABASE_KEY}`}}); if(!r.ok) throw new Error('HTTP '+r.status); const rows=await r.json(); box.innerHTML=''; if(!rows.length){box.textContent='No scores have been submitted yet. Be the first survivor!';return;} rows.forEach((x,i)=>{const row=document.createElement('div');row.className='rankRow';[String(i+1),x.nickname,`DAY ${x.best_day}`,Number(x.score).toLocaleString()].forEach((v,j)=>{const el=document.createElement('span');el.textContent=v;if(j===0)el.className='rankNum';row.appendChild(el);});box.appendChild(row);});
+ }catch(e){box.textContent='Failed to load the leaderboard.';status.textContent='Connection error: '+e.message;}
+}
+async function submitRunScore(){if(submittedRun)return;submittedRun=true;try{const r=await fetch(`${SUPABASE_URL}/rest/v1/leaderboard`,{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${SUPABASE_KEY}`,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({nickname:getNickname(),best_day:Math.max(1,day),score:Math.max(0,Math.floor(score)),kills:Math.max(0,kills)})});if(!r.ok)throw new Error('HTTP '+r.status);console.info('Leaderboard score submitted');}catch(e){console.warn('Leaderboard submission failed:',e);}}
+updateGuestLabel();
+if(!localStorage.getItem('pss_nickname')) setTimeout(openNickname,500);
+
+function rollRarity(dayLevel) {
+const bonus = Math.min(20, (dayLevel - 1) * 2.5);
+const r = Math.random() * 100 - bonus;
+if (r < 32) return RARITIES[0];
+if (r < 60) return RARITIES[1];
+if (r < 80) return RARITIES[2];
+if (r < 93) return RARITIES[3];
+return RARITIES[4];
+}
+function rollRandomBonusStats(statCount, dayLevel, mult) {
+const stats = { fireRatePct: 0, maxMag: 0, maxHp: 0, atk: 0, def: 0 };
+if (statCount <= 0) return stats;
+const pool = ['fireRatePct', 'maxMag', 'maxHp', 'atk', 'def'];
+const dayScale = 1 + (dayLevel - 1) * 0.15;
+for (let i = 0; i < statCount; i++) {
+const idx = Math.floor(Math.random() * pool.length);
+const key = pool.splice(idx, 1)[0];
+if (key === 'fireRatePct') {
+stats.fireRatePct += Math.round((8 + Math.random() * 7) * mult);
+} else if (key === 'maxMag') {
+stats.maxMag += Math.max(2, Math.round((2 + Math.random() * 3) * mult));
+} else if (key === 'maxHp') {
+stats.maxHp += Math.round((15 + Math.random() * 15) * dayScale * mult);
+} else if (key === 'atk') {
+stats.atk += Math.round((6 + Math.random() * 6) * dayScale * mult);
+} else if (key === 'def') {
+stats.def += Math.round((5 + Math.random() * 5) * mult);
+}
+}
+return stats;
+}
+function formatBonusStats(stats) {
+const parts = [];
+if (stats.fireRatePct > 0) parts.push('Fire Rate +' + stats.fireRatePct + '%');
+if (stats.maxMag > 0) parts.push('Mag Size +' + stats.maxMag);
+if (stats.maxHp > 0) parts.push('Max HP +' + stats.maxHp);
+if (stats.atk > 0) parts.push('Attack +' + stats.atk);
+if (stats.def > 0) parts.push('Defense +' + stats.def + '%');
+return parts.length > 0 ? parts.join(', ') : 'No Bonus Stats';
+}
+function generateWeaponRoll(wIdx, dayLevel, forceRarityRank) {
+const wDef = WEAPON_DEFS[wIdx];
+const rarity = typeof forceRarityRank === 'number' ? RARITIES[forceRarityRank] : rollRarity(dayLevel);
+const stats = rollRandomBonusStats(rarity.statCount, dayLevel, rarity.mult);
+return {
+wIdx: wIdx,
+rarity: rarity,
+displayName: '[' + rarity.name + '] ' + wDef.name,
+stats: stats
+};
+}
+function generateRandomGear(dayLevel) {
+const slots = ['armor', 'barrel', 'sub'];
+const slot = slots[Math.floor(Math.random() * slots.length)];
+const rarity = rollRarity(dayLevel);
+const baseNames = {
+armor: ['Tactical Vest', 'Ceramic Plate Armor', 'Spec-Ops Ballistic Suit'],
+barrel: ['Rifled Precision Barrel', 'Heavy Suppressed Barrel', 'High-Velocity Rail Barrel'],
+sub: ['Extended Drum Module', 'Smart Targeting Optics', 'Tactical Combat Rig']
+};
+const baseName = baseNames[slot][Math.floor(Math.random() * baseNames[slot].length)];
+const baseDef = slot === 'armor' ? Math.round((5 + dayLevel * 1.5) * rarity.mult) : 0;
+const stats = rollRandomBonusStats(rarity.statCount, dayLevel, rarity.mult);
+stats.def += baseDef;
+return {
+id: Date.now() + Math.random(),
+slot: slot,
+rarity: rarity,
+name: '[' + rarity.name + '] ' + baseName,
+color: rarity.color,
+stats: stats
+};
+}
+function getPlayerStats() {
+let baseAtk = 35;
+let def = 0;
+let bonusMag = 0;
+let maxHp = 100;
+let fireRatePct = 0;
+const equippedList = [player.equipped.armor, player.equipped.barrel, player.equipped.sub];
+for (const eq of equippedList) {
+if (!eq) continue;
+baseAtk += eq.stats.atk;
+def += eq.stats.def;
+bonusMag += eq.stats.maxMag;
+maxHp += eq.stats.maxHp;
+fireRatePct += eq.stats.fireRatePct;
+}
+const curW = player.weapons[player.curWeaponIdx];
+if (curW && curW.roll) {
+baseAtk += curW.roll.stats.atk;
+def += curW.roll.stats.def;
+bonusMag += curW.roll.stats.maxMag;
+maxHp += curW.roll.stats.maxHp;
+fireRatePct += curW.roll.stats.fireRatePct;
+}
+def = Math.min(75, def);
+fireRatePct = Math.min(120, fireRatePct);
+const wDef = WEAPON_DEFS[player.curWeaponIdx];
+const normalDmg = Math.round(baseAtk * wDef.dmgMult);
+const aimDmg = Math.round(baseAtk * wDef.aimDmgMult);
+const magScale = wDef.id === 'minigun' ? 2 : 1;
+const maxMag = wDef.baseMag + bonusMag * magScale;
+const effectiveFireRate = Math.max(2, Math.round(wDef.fireRate / (1 + fireRatePct / 100)));
+return { baseAtk, normalDmg, aimDmg, maxMag, bonusMag, defensePct: def, maxHp, fireRatePct, effectiveFireRate };
+}
+function getWeaponMaxMag(wIdx) {
+let bonusMag = 0;
+for (const eq of [player.equipped.armor, player.equipped.barrel, player.equipped.sub]) {
+if (eq) bonusMag += eq.stats.maxMag;
+}
+const wState = player.weapons[wIdx];
+if (wState && wState.roll) {
+bonusMag += wState.roll.stats.maxMag;
+}
+const wDef = WEAPON_DEFS[wIdx];
+const magScale = wDef.id === 'minigun' ? 2 : 1;
+return wDef.baseMag + bonusMag * magScale;
+}
+function findEmptySpot(minDist) {
+for (let attempt = 0; attempt < 100; attempt++) {
+const rx = Math.floor(Math.random() * (map[0].length - 2)) + 1 + 0.5;
+const ry = Math.floor(Math.random() * (map.length - 2)) + 1 + 0.5;
+const distToPlayer = Math.hypot(rx - player.x, ry - player.y);
+if (map[Math.floor(ry)][Math.floor(rx)] === 0 && distToPlayer > minDist) {
+return { x: rx, y: ry };
+}
+}
+return { x: 2.5, y: 2.5 };
+}
+function pickAmmoWeaponIdx() {
+return player.curWeaponIdx;
+}
+function spawnItemsForDay() {
+for (let i = 0; i < 2; i++) {
+const posH = findEmptySpot(3.0);
+items.push({ x: posH.x, y: posH.y, type: 'health', active: true, phase: Math.random() * 6 });
+}
+for (let i = 0; i < 3; i++) {
+const posA = findEmptySpot(3.0);
+items.push({ x: posA.x, y: posA.y, type: 'ammo', ammoWIdx: pickAmmoWeaponIdx(), active: true, phase: Math.random() * 6 });
+}
+for (let i = 0; i < 2; i++) {
+const posG = findEmptySpot(3.5);
+items.push({ x: posG.x, y: posG.y, type: 'gear', gearData: generateRandomGear(day), active: true, phase: Math.random() * 6 });
+}
+const wIdx = Math.floor(Math.random() * WEAPON_DEFS.length);
+const posW = findEmptySpot(4.0);
+items.push({ x: posW.x, y: posW.y, type: 'weapon', weaponRoll: generateWeaponRoll(wIdx, day), active: true, phase: Math.random() * 6 });
+}
+function startDay(dayNum) {
+items = [];
+campMode = false;
+campModalEl.style.display = 'none';
+const count = 6 + dayNum * 2;
+const enemyHp = 80 + dayNum * 22;
+const enemyDmg = 8 + Math.min(15, dayNum * 2);
+const newEnemies = [];
+for (let i = 0; i < count; i++) {
+const pos = findEmptySpot(4.5);
+newEnemies.push({
+type: ['runner','brute','scout','raider'][Math.floor(Math.random()*4)],
+x: pos.x,
+y: pos.y,
+hp: enemyHp,
+maxHp: enemyHp,
+damage: enemyDmg,
+alive: true,
+phase: Math.random() * Math.PI * 2,
+cooldown: 70 + Math.floor(Math.random() * 60),
+hitFlash: 0,
+attackFlash: 0
+});
+}
+enemies = newEnemies;
+spawnItemsForDay();
+updateUI();
+}
+function initGame() {
+const weaponsState = WEAPON_DEFS.map((w, idx) => ({
+unlocked: idx === 0,
+mag: w.baseMag,
+reserve: w.initReserve,
+roll: generateWeaponRoll(idx, 1, 0)
+}));
+player = {
+x: 2.5,
+y: 2.5,
+angle: 0,
+speed: 0.032,
+rotSpeed: 0.028,
+hp: 100,
+isAiming: false,
+curWeaponIdx: 0,
+weapons: weaponsState,
+reloadTimer: 0,
+reloadMax: 65,
+equipped: { armor: null, barrel: null, sub: null },
+inventory: []
+};
+items = [];
+score = 0;
+kills = 0;
+submittedRun = false;
+day = 1;
+campMode = false;
+invOpen = false;
+gunRecoil = 0;
+fireCooldown = 0;
+muzzleFlash = 0;
+animTime = 0;
+damageFlash = 0;
+healFlash = 0;
+floatingTexts = [];
+hitIndicators = [];
+gameOver = false;
+currentFov = BASE_FOV;
+aimProgress = 0;
+aimBadgeEl.style.opacity = '0';
+invModalEl.style.display = 'none';
+campModalEl.style.display = 'none';
+startDay(day);
+}
+function switchWeapon(idx) {
+// The survivor can carry/use exactly one of the five weapon types.
+// A different weapon can only be acquired by picking up its world drop.
+if (idx !== player.curWeaponIdx) return;
+updateUI();
+}
+function toggleInventory() {
+if (gameOver) return;
+invOpen = !invOpen;
+invModalEl.style.display = invOpen ? 'flex' : 'none';
+if (invOpen) {
+player.isAiming = false;
+aimBadgeEl.style.opacity = '0';
+renderInventoryUI();
+}
+}
+function equipFromBag(index) {
+if (index < 0 || index >= player.inventory.length) return;
+const item = player.inventory[index];
+if (item.type === 'weapon') {
+  const oldIdx = player.curWeaponIdx;
+  const oldState = player.weapons[oldIdx];
+  const oldWeaponItem = { type:'weapon', wIdx:oldIdx, roll:oldState.roll, name:oldState.roll.displayName, rarity:oldState.roll.rarity, color:oldState.roll.rarity.color, stats:oldState.roll.stats };
+  player.inventory.splice(index, 1);
+  player.inventory.push(oldWeaponItem);
+  const newIdx = item.wIdx;
+  player.weapons.forEach((ws, idx) => { ws.unlocked = idx === newIdx; });
+  player.weapons[newIdx].roll = item.roll;
+  player.curWeaponIdx = newIdx;
+  player.reloadTimer = 0;
+  player.isAiming = false;
+  aimBadgeEl.style.opacity = '0';
+} else {
+  const prevStats = getPlayerStats();
+  const oldEquipped = player.equipped[item.slot];
+  player.equipped[item.slot] = item;
+  player.inventory.splice(index, 1);
+  if (oldEquipped) player.inventory.push(oldEquipped);
+  const stats = getPlayerStats();
+  if (stats.maxHp > prevStats.maxHp) player.hp += (stats.maxHp - prevStats.maxHp);
+  player.hp = Math.min(stats.maxHp, player.hp);
+}
+updateUI();
+renderInventoryUI();
+}
+function getDropPosition() {
+  let x = player.x + Math.cos(player.angle) * 1.25;
+  let y = player.y + Math.sin(player.angle) * 1.25;
+  if (!map[Math.floor(y)] || map[Math.floor(y)][Math.floor(x)] !== 0) {
+    x = player.x - Math.cos(player.angle) * 1.25;
+    y = player.y - Math.sin(player.angle) * 1.25;
+  }
+  x = Math.max(1.5, Math.min(map[0].length - 1.5, x));
+  y = Math.max(1.5, Math.min(map.length - 1.5, y));
+  return {x,y};
+}
+function dropWorldGear(gear) {
+  const pos = getDropPosition();
+  items.push({...pos, type:'gear', gearData:gear, active:true, phase:Math.random()*6});
+}
+function dropWorldWeapon(weapon) {
+  const pos = getDropPosition();
+  items.push({...pos, type:'weapon', weaponRoll:weapon.roll, active:true, phase:Math.random()*6});
+}
+function dropInventoryItem(index) {
+  if (index < 0 || index >= player.inventory.length) return;
+  const gear = player.inventory.splice(index, 1)[0];
+  if (gear.type === 'weapon') dropWorldWeapon(gear);
+  else dropWorldGear(gear);
+  updateUI();
+  renderInventoryUI();
+}
+function dropEquippedItem(slot) {
+  if (!['armor','barrel','sub'].includes(slot) || !player.equipped[slot]) return;
+  const previousStats = getPlayerStats();
+  const gear = player.equipped[slot];
+  player.equipped[slot] = null;
+  const nextStats = getPlayerStats();
+  player.hp = Math.min(nextStats.maxHp, player.hp);
+  dropWorldGear(gear);
+  updateUI();
+  renderInventoryUI();
+}
+
+function renderInventoryUI() {
+const stats = getPlayerStats();
+const curW = player.weapons[player.curWeaponIdx];
+const tiles = [ ['DAMAGE', stats.normalDmg], ['ADS DAMAGE', stats.aimDmg], ['DEFENSE', stats.defensePct + '%'], ['FIRE RATE', '+' + stats.fireRatePct + '%'], ['MAX HP', stats.maxHp] ];
+document.getElementById('invStatsBar').innerHTML = tiles.map(([label,value]) => '<div class="statTile"><small>'+label+'</small><b>'+value+'</b></div>').join('');
+const wEl = document.getElementById('slotWeapon');
+wEl.style.borderLeftColor = curW.roll.rarity.color;
+wEl.innerHTML = '<div class="slotType">EQUIPPED WEAPON · ACTIVE</div><span class="rarityTag" style="color:'+curW.roll.rarity.color+'">'+curW.roll.rarity.name.toUpperCase()+'</span><div class="slotName">'+curW.roll.displayName+'</div><div class="bonusLine">'+formatBonusStats(curW.roll.stats)+'</div>';
+const renderSlot = (elId, title, eq, slotKey) => {
+ const el = document.getElementById(elId);
+ el.style.borderLeftColor = eq ? eq.color : '#607d91';
+ el.innerHTML = eq ? '<div class="slotType">'+title.toUpperCase()+'</div><span class="rarityTag" style="color:'+eq.color+'">'+eq.rarity.name.toUpperCase()+'</span><div class="slotName">'+eq.name+'</div><div class="bonusLine">'+formatBonusStats(eq.stats)+'</div><button class="dropAction" onclick="dropEquippedItem(\''+slotKey+'\')">DROP</button>' : '<div class="slotType">'+title.toUpperCase()+'</div><div class="slotName">EMPTY</div><div class="bonusLine">No equipment installed</div>';
+};
+renderSlot('slotArmor','Armor',player.equipped.armor,'armor');
+renderSlot('slotBarrel','Barrel',player.equipped.barrel,'barrel');
+renderSlot('slotSub','Gadget',player.equipped.sub,'sub');
+const d = WEAPON_DEFS[player.curWeaponIdx];
+document.getElementById('weaponDetail').innerHTML = [ ['BASE DAMAGE',Math.round(35*d.dmgMult)],['CURRENT DAMAGE',stats.normalDmg],['ADS DAMAGE',stats.aimDmg],['MAGAZINE',curW.mag+' / '+stats.maxMag],['FIRE INTERVAL',stats.effectiveFireRate+' frames'],['RELOAD',d.reloadTime+' frames'],['SPREAD',d.spread.toFixed(3)],['BONUS LINES',curW.roll.rarity.statCount+' / 4'] ].map(([k,v])=>'<div class="weaponStat"><span>'+k+'</span><b>'+v+'</b></div>').join('');
+const bagListEl = document.getElementById('bagList');
+document.getElementById('bagCount').textContent = player.inventory.length+' / 9';
+if (player.inventory.length === 0) bagListEl.innerHTML = '<div class="emptyBag">BACKPACK EMPTY<br><br>Collect weapons and gear to build your loadout.</div>';
+else bagListEl.innerHTML = player.inventory.map((g,idx) => {
+ const isWeapon = g.type === 'weapon';
+ const itemColor = isWeapon ? g.roll.rarity.color : g.color;
+ const rarityName = isWeapon ? g.roll.rarity.name : g.rarity.name;
+ const itemName = isWeapon ? g.roll.displayName : g.name;
+ const itemStats = isWeapon ? formatBonusStats(g.roll.stats) : formatBonusStats(g.stats);
+ return '<div class="bagItem" style="--rarity:'+itemColor+'"><div><strong><span style="color:'+itemColor+'">'+(idx<9?'['+(idx+1)+'] ':'')+rarityName.toUpperCase()+'</span> · '+(isWeapon?'WEAPON · ':'')+itemName+'</strong><small>'+itemStats+'</small></div><div class="itemActions"><button class="equipAction" onclick="equipFromBag('+idx+')">EQUIP</button><button class="dropAction" onclick="dropInventoryItem('+idx+')">DROP</button></div></div>';
+}).join('');
+}
+function openCampMode() {
+  campMode = true;
+  player.isAiming = false;
+  aimBadgeEl.style.opacity = '0';
+  const maxHp = getPlayerStats().maxHp;
+  const healed = Math.max(0, maxHp - player.hp);
+  player.hp = maxHp;
+  document.getElementById('campDayNum').textContent = day;
+  document.getElementById('nextDayNum').textContent = day + 1;
+  document.getElementById('campStatus').textContent = 'HP fully restored: ' + player.hp + ' / ' + maxHp + (healed ? ' (+' + healed + ')' : '');
+  campModalEl.style.display = 'flex';
+  updateUI();
+}
+function startNextDay() {
+  if (!campMode || gameOver) return;
+  day++;
+  score += 200;
+  startDay(day);
+}
+
+window.addEventListener('keydown', e => {
+if ((e.code === 'Enter' || e.code === 'Space') && e.target?.classList?.contains('campBtn')) {
+  e.preventDefault();
+  e.target.click();
+  return;
+}
+if (!keys[e.code]) {
+if (e.code === 'KeyI' && !gameOver) {
+toggleInventory();
+return;
+}
+if (invOpen) {
+if (e.code.startsWith('Digit')) {
+const num = parseInt(e.code.replace('Digit', ''), 10);
+if (num >= 1 && num <= 9) equipFromBag(num - 1);
+}
+return;
+}
+if (campMode && !gameOver) {
+if (e.code === 'KeyN') startNextDay();
+return;
+}
+if (e.code === 'KeyE' && !gameOver && player.reloadTimer === 0) {
+player.isAiming = !player.isAiming;
+aimBadgeEl.style.opacity = player.isAiming ? '1' : '0';
+updateUI();
+}
+if (e.code === 'KeyR' && !gameOver) {
+startReload();
+}
+if (e.code === 'Space') {
+e.preventDefault();
+if (!gameOver) shoot();
+}
+if (e.code === 'Enter' && gameOver) {
+initGame();
+}
+}
+keys[e.code] = true;
+});
+window.addEventListener('keyup', e => {
+keys[e.code] = false;
+});
+function startReload() {
+const wState = player.weapons[player.curWeaponIdx];
+const wDef = WEAPON_DEFS[player.curWeaponIdx];
+const maxMag = getWeaponMaxMag(player.curWeaponIdx);
+if (player.reloadTimer > 0) return;
+if (wState.mag >= maxMag) return;
+if (wState.reserve <= 0) {
+reloadWarnEl.textContent = 'Out of ' + wDef.ammoName + '!';
+return;
+}
+player.reloadMax = wDef.reloadTime;
+player.reloadTimer = wDef.reloadTime;
+player.isAiming = false;
+aimBadgeEl.style.opacity = '0';
+updateUI();
+}
+function shoot() {
+if (fireCooldown > 0 || player.reloadTimer > 0 || invOpen || campMode) return;
+const wState = player.weapons[player.curWeaponIdx];
+const wDef = WEAPON_DEFS[player.curWeaponIdx];
+const stats = getPlayerStats();
+if (wState.mag <= 0) {
+startReload();
+return;
+}
+wState.mag--;
+fireCooldown = stats.effectiveFireRate;
+gunRecoil = player.isAiming ? Math.round(wDef.recoil * 0.6) : wDef.recoil;
+muzzleFlash = 3;
+updateUI();
+let closestDist = Infinity;
+let targetEnemy = null;
+const hitThreshold = player.isAiming ? wDef.aimSpread : wDef.spread;
+const shotDamage = player.isAiming ? stats.aimDmg : stats.normalDmg;
+for (const enemy of enemies) {
+if (!enemy.alive) continue;
+const dx = enemy.x - player.x;
+const dy = enemy.y - player.y;
+const dist = Math.hypot(dx, dy);
+let angleToEnemy = Math.atan2(dy, dx) - player.angle;
+while (angleToEnemy > Math.PI) angleToEnemy -= 2 * Math.PI;
+while (angleToEnemy < -Math.PI) angleToEnemy += 2 * Math.PI;
+if (Math.abs(angleToEnemy) < hitThreshold && dist < closestDist) {
+if (!isWallBetween(player.x, player.y, enemy.x, enemy.y)) {
+closestDist = dist;
+targetEnemy = enemy;
+}
+}
+}
+if (targetEnemy) {
+targetEnemy.hp -= shotDamage;
+targetEnemy.hitFlash = 6;
+score += player.isAiming ? 30 : 20;
+floatingTexts.push({
+text: (player.isAiming ? 'CRIT -' : '-') + shotDamage,
+x: SCREEN_W / 2 + (Math.random() - 0.5) * 30,
+y: SCREEN_H / 2 - 20,
+alpha: 1,
+color: player.isAiming ? '#ff7675' : '#ffeb3b'
+});
+if (targetEnemy.hp <= 0) {
+targetEnemy.hp = 0;
+targetEnemy.alive = false;
+kills++;
+score += 100;
+floatingTexts.push({
+text: '+100 KILL!',
+x: SCREEN_W / 2,
+y: SCREEN_H / 2 - 45,
+alpha: 1,
+color: '#00ff88'
+});
+if (Math.random() < 0.40) {
+const roll = Math.random();
+if (roll < 0.22) {
+const wIdx = Math.floor(Math.random() * WEAPON_DEFS.length);
+items.push({ x: targetEnemy.x, y: targetEnemy.y, type: 'weapon', weaponRoll: generateWeaponRoll(wIdx, day), active: true, phase: 0 });
+} else if (roll < 0.48) {
+items.push({ x: targetEnemy.x, y: targetEnemy.y, type: 'gear', gearData: generateRandomGear(day), active: true, phase: 0 });
+} else if (player.hp < stats.maxHp * 0.6 || roll < 0.70) {
+items.push({ x: targetEnemy.x, y: targetEnemy.y, type: 'health', active: true, phase: 0 });
+} else {
+items.push({ x: targetEnemy.x, y: targetEnemy.y, type: 'ammo', ammoWIdx: pickAmmoWeaponIdx(), active: true, phase: 0 });
+}
+}
+if (enemies.every(e => !e.alive)) {
+setTimeout(() => {
+if (!gameOver && enemies.every(e => !e.alive)) {
+openCampMode();
+}
+}, 700);
+}
+}
+updateUI();
+}
+if (wState.mag === 0 && wState.reserve > 0) {
+startReload();
+}
+}
+function isWallBetween(x1, y1, x2, y2) {
+const dist = Math.hypot(x2 - x1, y2 - y1);
+const steps = Math.floor(dist * 10);
+for (let i = 1; i < steps; i++) {
+const t = i / steps;
+const cx = Math.floor(x1 + (x2 - x1) * t);
+const cy = Math.floor(y1 + (y2 - y1) * t);
+if (map[cy] && map[cy][cx] === 1) return true;
+}
+return false;
+}
+function update() {
+if (gameOver || invOpen || campMode) return;
+const stats = getPlayerStats();
+const wState = player.weapons[player.curWeaponIdx];
+const wDef = WEAPON_DEFS[player.curWeaponIdx];
+if (fireCooldown > 0) fireCooldown--;
+if (keys['Space'] && wDef.auto && fireCooldown === 0 && player.reloadTimer === 0) {
+shoot();
+}
+if (player.reloadTimer > 0) {
+player.reloadTimer--;
+if (player.reloadTimer === 0) {
+const maxMag = getWeaponMaxMag(player.curWeaponIdx);
+const needed = maxMag - wState.mag;
+const load = Math.min(needed, wState.reserve);
+wState.mag += load;
+wState.reserve -= load;
+updateUI();
+}
+}
+const targetFov = player.isAiming ? wDef.aimFov : BASE_FOV;
+currentFov += (targetFov - currentFov) * 0.18;
+const targetAim = player.isAiming ? 1 : 0;
+aimProgress += (targetAim - aimProgress) * 0.2;
+animTime += 0.08;
+let moveX = 0;
+let moveY = 0;
+const moveMult = (player.isAiming ? 0.4 : 1.0) * wDef.moveMult;
+const rotMult = player.isAiming ? (wDef.id === 'sniper' ? 0.14 : 0.22) : 1.0;
+const curSpeed = player.speed * moveMult;
+const curRotSpeed = player.rotSpeed * rotMult;
+if (keys['KeyW'] || keys['ArrowUp']) {
+moveX += Math.cos(player.angle) * curSpeed;
+moveY += Math.sin(player.angle) * curSpeed;
+}
+if (keys['KeyS'] || keys['ArrowDown']) {
+moveX -= Math.cos(player.angle) * curSpeed;
+moveY -= Math.sin(player.angle) * curSpeed;
+}
+if (keys['KeyA']) {
+moveX += Math.sin(player.angle) * curSpeed;
+moveY -= Math.cos(player.angle) * curSpeed;
+}
+if (keys['KeyD']) {
+moveX -= Math.sin(player.angle) * curSpeed;
+moveY += Math.cos(player.angle) * curSpeed;
+}
+if (keys['ArrowLeft']) player.angle -= curRotSpeed;
+if (keys['ArrowRight']) player.angle += curRotSpeed;
+const margin = 0.2;
+if (map[Math.floor(player.y)][Math.floor(player.x + moveX + Math.sign(moveX) * margin)] === 0) {
+player.x += moveX;
+}
+if (map[Math.floor(player.y + moveY + Math.sign(moveY) * margin)][Math.floor(player.x)] === 0) {
+player.y += moveY;
+}
+for (const item of items) {
+if (!item.active) continue;
+const dist = Math.hypot(item.x - player.x, item.y - player.y);
+if (dist < 0.65) {
+if (item.type === 'health') {
+if (player.hp < stats.maxHp) {
+item.active = false;
+const healAmt = Math.min(35, stats.maxHp - player.hp);
+player.hp += healAmt;
+healFlash = 10;
+floatingTexts.push({ text: 'Healed +' + healAmt + ' HP', x: SCREEN_W / 2, y: SCREEN_H / 2 - 30, alpha: 1, color: '#2ecc71' });
+updateUI();
+}
+} else if (item.type === 'ammo') {
+item.active = false;
+const aIdx = player.curWeaponIdx;
+const aDef = WEAPON_DEFS[aIdx];
+player.weapons[aIdx].reserve += aDef.dropAmount;
+floatingTexts.push({
+text: '+' + aDef.dropAmount + ' ' + aDef.ammoName,
+x: SCREEN_W / 2,
+y: SCREEN_H / 2 - 30,
+alpha: 1,
+color: '#f1c40f'
+});
+updateUI();
+} else if (item.type === 'weapon') {
+item.active = false;
+const wRoll = item.weaponRoll;
+if (player.inventory.length < 9) {
+  player.inventory.push({ type:'weapon', wIdx:wRoll.wIdx, roll:wRoll, name:wRoll.displayName, rarity:wRoll.rarity, color:wRoll.rarity.color, stats:wRoll.stats });
+  floatingTexts.push({ text: 'Stored in Inventory: ' + wRoll.displayName + ' [I]', x: SCREEN_W / 2, y: SCREEN_H / 2 - 40, alpha: 1, color: wRoll.rarity.color });
+} else {
+  // Keep the weapon in the world when the backpack is full.
+  item.active = true;
+  floatingTexts.push({ text: 'Inventory Full!', x: SCREEN_W / 2, y: SCREEN_H / 2 - 40, alpha: 1, color: '#ff7675' });
+}
+healFlash = 8;
+updateUI();
+} else if (item.type === 'gear') {
+item.active = false;
+const g = item.gearData;
+if (!player.equipped[g.slot]) {
+player.equipped[g.slot] = g;
+if (g.stats.maxHp > 0) player.hp += g.stats.maxHp;
+if (g.stats.maxMag > 0) player.weapons[player.curWeaponIdx].mag += g.stats.maxMag;
+floatingTexts.push({ text: 'Auto-Equipped: ' + g.name, x: SCREEN_W / 2, y: SCREEN_H / 2 - 35, alpha: 1, color: g.color });
+} else if (player.inventory.length < 9) {
+player.inventory.push(g);
+floatingTexts.push({ text: 'Stored in Bag: ' + g.name + ' [I]', x: SCREEN_W / 2, y: SCREEN_H / 2 - 35, alpha: 1, color: g.color });
+} else {
+score += 100;
+floatingTexts.push({ text: 'Bag Full (+100 Score)', x: SCREEN_W / 2, y: SCREEN_H / 2 - 35, alpha: 1, color: '#ccc' });
+}
+healFlash = 8;
+updateUI();
+}
+}
+}
+for (const enemy of enemies) {
+if (!enemy.alive) continue;
+if (enemy.hitFlash > 0) enemy.hitFlash--;
+if (enemy.attackFlash > 0) enemy.attackFlash--;
+const dx = player.x - enemy.x;
+const dy = player.y - enemy.y;
+const dist = Math.hypot(dx, dy);
+const chaseSpeed = Math.min(0.015, 0.007 + day * 0.0006);
+if (dist > 1.5 && dist < 13) {
+const vx = (dx / dist) * chaseSpeed;
+const vy = (dy / dist) * chaseSpeed;
+if (map[Math.floor(enemy.y)][Math.floor(enemy.x + vx)] === 0) enemy.x += vx;
+if (map[Math.floor(enemy.y + vy)][Math.floor(enemy.x)] === 0) enemy.y += vy;
+}
+if (dist < 7.5 && !isWallBetween(enemy.x, enemy.y, player.x, player.y)) {
+enemy.cooldown--;
+if (enemy.cooldown <= 0) {
+enemy.cooldown = Math.max(65, 115 - day * 4);
+enemy.attackFlash = 10;
+const reduction = stats.defensePct / 100;
+const actualDmg = Math.max(1, Math.round(enemy.damage * (1 - reduction)));
+player.hp = Math.max(0, player.hp - actualDmg);
+damageFlash = 12;
+hitIndicators.push({
+sourceX: enemy.x,
+sourceY: enemy.y,
+alpha: 1.0
+});
+updateUI();
+if (player.hp <= 0) {
+gameOver = true;
+submitRunScore();
+player.isAiming = false;
+aimBadgeEl.style.opacity = '0';
+}
+}
+}
+}
+for (let i = floatingTexts.length - 1; i >= 0; i--) {
+floatingTexts[i].y -= 0.7;
+floatingTexts[i].alpha -= 0.02;
+if (floatingTexts[i].alpha <= 0) floatingTexts.splice(i, 1);
+}
+for (let i = hitIndicators.length - 1; i >= 0; i--) {
+hitIndicators[i].alpha -= 0.022;
+if (hitIndicators[i].alpha <= 0) hitIndicators.splice(i, 1);
+}
+if (gunRecoil > 0) gunRecoil *= 0.8;
+if (muzzleFlash > 0) muzzleFlash--;
+if (damageFlash > 0) damageFlash--;
+if (healFlash > 0) healFlash--;
+}
+function draw3DItem(screenX, dist, item, zoomScale) {
+const size = (SCREEN_H / dist) * 0.28 * zoomScale;
+const hover = Math.sin(animTime * 1.2 + item.phase) * (size * 0.15);
+const baseY = SCREEN_H / 2 + (SCREEN_H / dist) * 0.45 * zoomScale;
+const boxY = baseY - size * 1.15 + hover;
+const boxX = screenX - size / 2;
+const shade = Math.max(0.3, Math.min(1, 1.15 - dist * 0.06));
+const c = (r, g, b) => 'rgb(' + Math.floor(r * shade) + ',' + Math.floor(g * shade) + ',' + Math.floor(b * shade) + ')';
+ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+ctx.beginPath();
+ctx.ellipse(screenX, baseY, size * 0.55, size * 0.14, 0, 0, Math.PI * 2);
+ctx.fill();
+const grad = ctx.createLinearGradient(boxX, 0, boxX + size, 0);
+if (item.type === 'health') {
+grad.addColorStop(0, c(180, 180, 180));
+grad.addColorStop(0.4, c(250, 250, 250));
+grad.addColorStop(1, c(140, 140, 140));
+ctx.fillStyle = grad;
+ctx.beginPath();
+ctx.roundRect(boxX, boxY, size, size * 0.85, size * 0.12);
+ctx.fill();
+ctx.fillStyle = c(0, 220, 100);
+ctx.fillRect(screenX - size * 0.09, boxY + size * 0.18, size * 0.18, size * 0.5);
+ctx.fillRect(screenX - size * 0.25, boxY + size * 0.34, size * 0.5, size * 0.18);
+} else if (item.type === 'ammo') {
+const aIdx = typeof item.ammoWIdx === 'number' ? item.ammoWIdx : 1;
+const stripeColors = [
+  [220, 220, 220],
+  [90, 170, 230],
+  [70, 210, 120],
+  [190, 130, 220],
+  [250, 165, 50]
+];
+const sc = stripeColors[aIdx] || stripeColors[1];
+grad.addColorStop(0, c(60, 75, 45));
+grad.addColorStop(0.4, c(105, 130, 75));
+grad.addColorStop(1, c(45, 60, 35));
+ctx.fillStyle = grad;
+ctx.beginPath();
+ctx.roundRect(boxX, boxY, size, size * 0.85, size * 0.12);
+ctx.fill();
+ctx.fillStyle = c(sc[0], sc[1], sc[2]);
+ctx.fillRect(boxX + size * 0.22, boxY + size * 0.22, size * 0.14, size * 0.42);
+ctx.fillRect(boxX + size * 0.43, boxY + size * 0.22, size * 0.14, size * 0.42);
+ctx.fillRect(boxX + size * 0.64, boxY + size * 0.22, size * 0.14, size * 0.42);
+} else if (item.type === 'weapon') {
+const rRank = item.weaponRoll.rarity.rank;
+const rColors = [
+  [189, 195, 199],
+  [93, 173, 226],
+  [46, 204, 113],
+  [187, 143, 206],
+  [245, 170, 50]
+];
+const rc = rColors[rRank];
+grad.addColorStop(0, c(rc[0] * 0.6, rc[1] * 0.6, rc[2] * 0.6));
+grad.addColorStop(0.4, c(rc[0], rc[1], rc[2]));
+grad.addColorStop(1, c(rc[0] * 0.5, rc[1] * 0.5, rc[2] * 0.5));
+ctx.fillStyle = grad;
+ctx.beginPath();
+ctx.roundRect(boxX, boxY, size * 1.15, size * 0.75, size * 0.12);
+ctx.fill();
+ctx.fillStyle = c(255, 255, 255);
+ctx.font = 'bold ' + Math.max(10, Math.floor(size * 0.36)) + 'px sans-serif';
+ctx.textAlign = 'center';
+ctx.fillText('GUN', screenX + size * 0.07, boxY + size * 0.5);
+} else if (item.type === 'gear') {
+const rRank = item.gearData.rarity.rank;
+const rColors = [
+  [189, 195, 199],
+  [93, 173, 226],
+  [46, 204, 113],
+  [187, 143, 206],
+  [245, 170, 50]
+];
+const rc = rColors[rRank];
+grad.addColorStop(0, c(rc[0] * 0.6, rc[1] * 0.6, rc[2] * 0.6));
+grad.addColorStop(0.4, c(rc[0], rc[1], rc[2]));
+grad.addColorStop(1, c(rc[0] * 0.5, rc[1] * 0.5, rc[2] * 0.5));
+ctx.fillStyle = grad;
+ctx.beginPath();
+ctx.roundRect(boxX, boxY, size, size * 0.85, size * 0.12);
+ctx.fill();
+ctx.fillStyle = c(255, 255, 255);
+ctx.font = 'bold ' + Math.max(10, Math.floor(size * 0.45)) + 'px sans-serif';
+ctx.textAlign = 'center';
+ctx.fillText('\u2605', screenX, boxY + size * 0.58);
+}
+}
+function draw3DEnemy(screenX, dist, enemy, zoomScale) {
+const archetype = enemy.type || 'raider';
+const sizeFactor = archetype === 'brute' ? 1.20 : archetype === 'runner' ? 0.88 : 1;
+const h = (SCREEN_H / dist) * 0.78 * zoomScale * sizeFactor;
+const w = h * (archetype === 'brute' ? 0.64 : 0.55);
+const bob = Math.sin(animTime + enemy.phase) * (h * 0.03);
+const baseY = SCREEN_H / 2 + (SCREEN_H / dist) * 0.45 * zoomScale;
+const topY = baseY - h + bob;
+const shade = Math.max(0.25, Math.min(1, 1.15 - dist * 0.06));
+const isHit = enemy.hitFlash > 0;
+const palette = archetype === 'brute' ? [105,75,55] : archetype === 'scout' ? [45,125,105] : archetype === 'runner' ? [135,105,45] : [120,35,40];
+const c = (r, g, b) => isHit
+? 'rgb(255, 255, 255)'
+: 'rgb(' + Math.floor(r * shade) + ',' + Math.floor(g * shade) + ',' + Math.floor(b * shade) + ')';
+ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+ctx.beginPath();
+ctx.ellipse(screenX, baseY, w * 0.65, h * 0.08, 0, 0, Math.PI * 2);
+ctx.fill();
+const legW = w * 0.24;
+const legH = h * 0.34;
+const legY = baseY - legH + bob * 0.5;
+const walkOffset = Math.sin(animTime + enemy.phase) * (h * 0.04);
+[
+{ x: screenX - w * 0.28, y: legY + walkOffset },
+{ x: screenX + w * 0.04, y: legY - walkOffset }
+].forEach(leg => {
+const grad = ctx.createLinearGradient(leg.x, 0, leg.x + legW, 0);
+grad.addColorStop(0, c(60, 65, 75));
+grad.addColorStop(0.4, c(120, 130, 145));
+grad.addColorStop(1, c(40, 45, 55));
+ctx.fillStyle = grad;
+ctx.fillRect(leg.x, leg.y, legW, legH);
+});
+const bodyW = w * 0.68;
+const bodyH = h * 0.42;
+const bodyX = screenX - bodyW / 2;
+const bodyY = topY + h * 0.26;
+const bodyGrad = ctx.createLinearGradient(bodyX, 0, bodyX + bodyW, 0);
+bodyGrad.addColorStop(0, c(palette[0]*0.65, palette[1]*0.65, palette[2]*0.65));
+bodyGrad.addColorStop(0.35, c(palette[0]+65, palette[1]+65, palette[2]+65));
+bodyGrad.addColorStop(0.75, c(palette[0]+25, palette[1]+25, palette[2]+25));
+bodyGrad.addColorStop(1, c(palette[0]*0.5, palette[1]*0.5, palette[2]*0.5));
+ctx.fillStyle = bodyGrad;
+ctx.beginPath();
+ctx.roundRect(bodyX, bodyY, bodyW, bodyH, w * 0.08);
+ctx.fill();
+// Distinct silhouette armor plates and faction markings per enemy class.
+if (archetype === 'brute') {
+ ctx.fillStyle = c(45,52,62); ctx.fillRect(bodyX-bodyW*.08,bodyY+bodyH*.08,bodyW*1.16,bodyH*.30);
+ ctx.fillStyle = c(190,145,75); ctx.fillRect(bodyX+bodyW*.12,bodyY+bodyH*.48,bodyW*.76,bodyH*.13);
+} else if (archetype === 'scout') {
+ ctx.strokeStyle = c(90,235,190); ctx.lineWidth = Math.max(1,w*.035); ctx.strokeRect(bodyX+bodyW*.12,bodyY+bodyH*.12,bodyW*.76,bodyH*.72);
+} else if (archetype === 'runner') {
+ ctx.fillStyle = c(235,190,65); ctx.beginPath(); ctx.moveTo(screenX,bodyY+bodyH*.15); ctx.lineTo(screenX+w*.12,bodyY+bodyH*.5); ctx.lineTo(screenX,bodyY+bodyH*.85); ctx.lineTo(screenX-w*.12,bodyY+bodyH*.5); ctx.fill();
+} else {
+ ctx.fillStyle = c(35,45,55); ctx.fillRect(bodyX+bodyW*.18,bodyY+bodyH*.16,bodyW*.64,bodyH*.18);
+}
+ctx.fillStyle = c(255, 190, 50);
+ctx.beginPath();
+ctx.arc(screenX, bodyY + bodyH * 0.45, w * 0.1, 0, Math.PI * 2);
+ctx.fill();
+const armW = w * 0.18;
+const armH = h * 0.36;
+[-1, 1].forEach(dir => {
+const armX = dir === -1 ? bodyX - armW * 0.85 : bodyX + bodyW - armW * 0.15;
+const armY = bodyY + h * 0.03 - dir * walkOffset * 0.7;
+const armGrad = ctx.createLinearGradient(armX, 0, armX + armW, 0);
+armGrad.addColorStop(0, c(90, 20, 20));
+armGrad.addColorStop(0.5, c(190, 45, 45));
+armGrad.addColorStop(1, c(60, 15, 15));
+ctx.fillStyle = armGrad;
+ctx.beginPath();
+ctx.roundRect(armX, armY, armW, armH, armW * 0.4);
+ctx.fill();
+});
+// Shoulder pads, with heavier armor on brutes.
+ctx.fillStyle = c(archetype === 'brute' ? 175 : 55, archetype === 'brute' ? 135 : 65, archetype === 'brute' ? 90 : 78);
+ctx.fillRect(bodyX-armW*.45,bodyY+bodyH*.02,armW*.72,armH*.34);
+ctx.fillRect(bodyX+bodyW-armW*.27,bodyY+bodyH*.02,armW*.72,armH*.34);
+const headR = w * (archetype === 'brute' ? 0.27 : archetype === 'runner' ? 0.21 : 0.24);
+const headY = topY + headR;
+const headGrad = ctx.createRadialGradient(
+screenX - headR * 0.3, headY - headR * 0.3, headR * 0.1,
+screenX, headY, headR
+);
+headGrad.addColorStop(0, c(255, 90, 90));
+headGrad.addColorStop(0.6, c(180, 30, 30));
+headGrad.addColorStop(1, c(70, 10, 10));
+ctx.fillStyle = headGrad;
+ctx.beginPath();
+ctx.arc(screenX, headY, headR, 0, Math.PI * 2);
+ctx.fill();
+ctx.fillStyle = enemy.attackFlash > 0 ? '#ff2222' : (archetype === 'brute' ? '#ff9b42' : archetype === 'scout' ? '#7dffdb' : archetype === 'runner' ? '#ffe36e' : '#00ffff');
+ctx.fillRect(screenX - headR * 0.65, headY - headR * 0.15, headR * 1.3, headR * 0.32);
+if (enemy.attackFlash > 0) {
+ctx.strokeStyle = 'rgba(255, 50, 50, 0.85)';
+ctx.lineWidth = Math.max(2, 12 / dist);
+ctx.beginPath();
+ctx.moveTo(screenX, bodyY + bodyH * 0.45);
+ctx.lineTo(SCREEN_W / 2, SCREEN_H * 0.85);
+ctx.stroke();
+}
+const barW = w * 0.9;
+const barH = Math.max(4, h * 0.035);
+const barX = screenX - barW / 2;
+const barY = topY - barH - 8;
+ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+ctx.fillRect(barX, barY, barW, barH);
+ctx.fillStyle = '#ff4444';
+ctx.fillRect(barX, barY, barW * (enemy.hp / enemy.maxHp), barH);
+}
+function drawHitIndicators() {
+const cx = SCREEN_W / 2;
+const cy = SCREEN_H / 2;
+const radius = 85;
+for (const ind of hitIndicators) {
+const dx = ind.sourceX - player.x;
+const dy = ind.sourceY - player.y;
+let relAngle = Math.atan2(dy, dx) - player.angle - Math.PI / 2;
+ctx.save();
+ctx.translate(cx, cy);
+ctx.rotate(relAngle);
+ctx.globalAlpha = ind.alpha;
+ctx.strokeStyle = '#ff2222';
+ctx.lineWidth = 8;
+ctx.lineCap = 'round';
+ctx.beginPath();
+ctx.arc(0, 0, radius, -0.35, 0.35);
+ctx.stroke();
+ctx.fillStyle = '#ff4444';
+ctx.beginPath();
+ctx.moveTo(radius + 16, 0);
+ctx.lineTo(radius + 3, -10);
+ctx.lineTo(radius + 3, 10);
+ctx.closePath();
+ctx.fill();
+ctx.restore();
+}
+}
+function drawFirstPersonWeapon(gunX, gunY) {
+const wDef = WEAPON_DEFS[player.curWeaponIdx];
+const wRoll = player.weapons[player.curWeaponIdx].roll;
+const barrelColor = wRoll.rarity.rank > 0 ? wRoll.rarity.color : (player.equipped.barrel ? player.equipped.barrel.color : '#555');
+if (muzzleFlash > 0) {
+ctx.fillStyle = wDef.id === 'sniper' ? '#a569bd' : '#ffdd44';
+ctx.beginPath();
+ctx.arc(gunX + 22, gunY - 12, player.isAiming ? 20 : 28, 0, Math.PI * 2);
+ctx.fill();
+}
+if (wDef.id === 'pistol') {
+ctx.fillStyle = '#2c3e50';
+ctx.fillRect(gunX + 8, gunY + 25, 28, 105);
+ctx.fillStyle = barrelColor;
+ctx.fillRect(gunX + 12, gunY + 10, 20, 65);
+ctx.fillStyle = '#00ffff';
+ctx.fillRect(gunX + 20, gunY + 5, 4, 6);
+} else if (wDef.id === 'ar') {
+if (player.equipped.sub) {
+ctx.fillStyle = '#e67e22';
+ctx.fillRect(gunX - 10, gunY + 45, 14, 38);
+}
+ctx.fillStyle = '#222';
+ctx.fillRect(gunX, gunY, 45, 130);
+ctx.fillStyle = barrelColor;
+ctx.fillRect(gunX + 10, gunY - 16, 25, 96);
+ctx.fillStyle = '#00ffff';
+ctx.fillRect(gunX + 20, gunY - 21, 5, 7);
+} else if (wDef.id === 'rifle') {
+ctx.fillStyle = '#5d4037';
+ctx.fillRect(gunX + 4, gunY + 15, 36, 115);
+ctx.fillStyle = barrelColor;
+ctx.fillRect(gunX + 14, gunY - 32, 16, 110);
+ctx.fillStyle = '#2ecc71';
+ctx.fillRect(gunX + 20, gunY - 36, 4, 6);
+} else if (wDef.id === 'sniper') {
+ctx.fillStyle = '#1b2631';
+ctx.fillRect(gunX + 2, gunY + 10, 40, 120);
+ctx.fillStyle = barrelColor;
+ctx.fillRect(gunX + 15, gunY - 48, 14, 125);
+ctx.fillStyle = '#111';
+ctx.fillRect(gunX + 9, gunY - 8, 26, 48);
+ctx.strokeStyle = barrelColor;
+ctx.lineWidth = 2;
+ctx.strokeRect(gunX + 9, gunY - 8, 26, 48);
+} else if (wDef.id === 'minigun') {
+const spin = (animTime * 8) % 10;
+ctx.fillStyle = '#1c2833';
+ctx.fillRect(gunX - 14, gunY + 15, 72, 115);
+ctx.fillStyle = '#7f8c8d';
+ctx.fillRect(gunX - 8 + spin * 0.4, gunY - 24, 12, 95);
+ctx.fillRect(gunX + 16, gunY - 28, 12, 100);
+ctx.fillRect(gunX + 40 - spin * 0.4, gunY - 24, 12, 95);
+ctx.fillStyle = barrelColor;
+ctx.fillRect(gunX - 10, gunY - 12, 64, 8);
+ctx.fillRect(gunX - 10, gunY + 12, 64, 8);
+}
+}
+function render() {
+const ceilGrad = ctx.createLinearGradient(0, 0, 0, SCREEN_H / 2);
+ceilGrad.addColorStop(0, '#111');
+ceilGrad.addColorStop(1, '#2a2a2a');
+ctx.fillStyle = ceilGrad;
+ctx.fillRect(0, 0, SCREEN_W, SCREEN_H / 2);
+const floorGrad = ctx.createLinearGradient(0, SCREEN_H / 2, 0, SCREEN_H);
+floorGrad.addColorStop(0, '#252525');
+floorGrad.addColorStop(1, '#4a4a4a');
+ctx.fillStyle = floorGrad;
+ctx.fillRect(0, SCREEN_H / 2, SCREEN_W, SCREEN_H / 2);
+const zBuffer = new Array(NUM_RAYS);
+const zoomScale = Math.tan(BASE_FOV / 2) / Math.tan(currentFov / 2);
+for (let i = 0; i < NUM_RAYS; i++) {
+const rayAngle = (player.angle - currentFov / 2) + (i / NUM_RAYS) * currentFov;
+const eyeX = Math.cos(rayAngle);
+const eyeY = Math.sin(rayAngle);
+let distToWall = 0;
+let hitWall = false;
+while (!hitWall && distToWall < MAX_DEPTH) {
+distToWall += 0.05;
+const testX = Math.floor(player.x + eyeX * distToWall);
+const testY = Math.floor(player.y + eyeY * distToWall);
+if (testX < 0 || testX >= map[0].length || testY < 0 || testY >= map.length) {
+hitWall = true;
+distToWall = MAX_DEPTH;
+} else if (map[testY][testX] === 1) {
+hitWall = true;
+}
+}
+const correctedDist = distToWall * Math.cos(rayAngle - player.angle);
+zBuffer[i] = correctedDist;
+const wallHeight = (SCREEN_H / correctedDist) * zoomScale;
+const shade = Math.max(30, 220 - correctedDist * 13);
+ctx.fillStyle = 'rgb(' + Math.floor(shade * 0.4) + ',' + Math.floor(shade * 0.6) + ',' + Math.floor(shade) + ')';
+ctx.fillRect(i * 2, (SCREEN_H - wallHeight) / 2, 2.5, wallHeight);
+}
+const renderList = [];
+for (const e of enemies) {
+if (e.alive) renderList.push({ kind: 'enemy', obj: e, dist: Math.hypot(e.x - player.x, e.y - player.y) });
+}
+for (const it of items) {
+if (it.active) renderList.push({ kind: 'item', obj: it, dist: Math.hypot(it.x - player.x, it.y - player.y) });
+}
+renderList.sort((a, b) => b.dist - a.dist);
+for (const entry of renderList) {
+const target = entry.obj;
+const dx = target.x - player.x;
+const dy = target.y - player.y;
+let angle = Math.atan2(dy, dx) - player.angle;
+while (angle > Math.PI) angle -= 2 * Math.PI;
+while (angle < -Math.PI) angle += 2 * Math.PI;
+if (Math.abs(angle) < currentFov / 1.4) {
+const screenX = (0.5 * (angle / (currentFov / 2)) + 0.5) * SCREEN_W;
+const rayIndex = Math.floor(screenX / 2);
+if (rayIndex >= 0 && rayIndex < NUM_RAYS && entry.dist < zBuffer[rayIndex]) {
+if (entry.kind === 'enemy') {
+draw3DEnemy(screenX, entry.dist, target, zoomScale);
+} else {
+draw3DItem(screenX, entry.dist, target, zoomScale);
+}
+}
+}
+}
+if (aimProgress > 0.05) {
+const isSniper = WEAPON_DEFS[player.curWeaponIdx].id === 'sniper';
+const vig = ctx.createRadialGradient(
+SCREEN_W / 2, SCREEN_H / 2, SCREEN_H * (isSniper ? 0.2 : 0.25),
+SCREEN_W / 2, SCREEN_H / 2, SCREEN_W * (isSniper ? 0.52 : 0.65)
+);
+vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+vig.addColorStop(1, 'rgba(0, 0, 0, ' + ((isSniper ? 0.88 : 0.65) * aimProgress) + ')');
+ctx.fillStyle = vig;
+ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+}
+// Minimap
+const miniScale = 6;
+const miniOffsetX = SCREEN_W - map[0].length * miniScale - 10;
+const miniOffsetY = 10;
+for (let y = 0; y < map.length; y++) {
+for (let x = 0; x < map[y].length; x++) {
+ctx.fillStyle = map[y][x] === 1 ? '#888' : 'rgba(0,0,0,0.55)';
+ctx.fillRect(miniOffsetX + x * miniScale, miniOffsetY + y * miniScale, miniScale, miniScale);
+}
+}
+for (const it of items) {
+if (!it.active) continue;
+if (it.type === 'health') ctx.fillStyle = '#2ecc71';
+else if (it.type === 'ammo') ctx.fillStyle = '#f1c40f';
+else if (it.type === 'weapon') ctx.fillStyle = it.weaponRoll.rarity.color;
+else ctx.fillStyle = it.gearData.color;
+ctx.fillRect(miniOffsetX + it.x * miniScale - 1.5, miniOffsetY + it.y * miniScale - 1.5, 3, 3);
+}
+ctx.fillStyle = '#ff4444';
+for (const e of enemies) {
+if (!e.alive) continue;
+ctx.fillRect(miniOffsetX + e.x * miniScale - 1.5, miniOffsetY + e.y * miniScale - 1.5, 3, 3);
+}
+ctx.fillStyle = '#fff';
+ctx.fillRect(miniOffsetX + player.x * miniScale - 2, miniOffsetY + player.y * miniScale - 2, 4, 4);
+const reloadOffset = player.reloadTimer > 0 ? Math.sin((player.reloadTimer / player.reloadMax) * Math.PI) * 75 : 0;
+const gunX = (SCREEN_W / 2 + 60) * (1 - aimProgress) + (SCREEN_W / 2 - 22) * aimProgress;
+const gunY = (SCREEN_H - 120) * (1 - aimProgress) + (SCREEN_H - 95) * aimProgress + gunRecoil + reloadOffset;
+if (!(player.isAiming && WEAPON_DEFS[player.curWeaponIdx].id === 'sniper')) {
+drawFirstPersonWeapon(gunX, gunY);
+}
+drawHitIndicators();
+if (player.reloadTimer > 0) {
+const prog = 1 - (player.reloadTimer / player.reloadMax);
+ctx.strokeStyle = '#ffeb3b';
+ctx.lineWidth = 3;
+ctx.beginPath();
+ctx.arc(SCREEN_W / 2, SCREEN_H / 2, 18, -Math.PI / 2, -Math.PI / 2 + prog * Math.PI * 2);
+ctx.stroke();
+} else if (player.isAiming) {
+const isSniper = WEAPON_DEFS[player.curWeaponIdx].id === 'sniper';
+ctx.strokeStyle = '#ff4444';
+ctx.lineWidth = isSniper ? 1.2 : 1.5;
+ctx.beginPath();
+if (isSniper) {
+ctx.arc(SCREEN_W / 2, SCREEN_H / 2, 110, 0, Math.PI * 2);
+ctx.moveTo(SCREEN_W / 2 - 140, SCREEN_H / 2);
+ctx.lineTo(SCREEN_W / 2 + 140, SCREEN_H / 2);
+ctx.moveTo(SCREEN_W / 2, SCREEN_H / 2 - 140);
+ctx.lineTo(SCREEN_W / 2, SCREEN_H / 2 + 140);
+} else {
+ctx.arc(SCREEN_W / 2, SCREEN_H / 2, 18, 0, Math.PI * 2);
+ctx.moveTo(SCREEN_W / 2 - 26, SCREEN_H / 2);
+ctx.lineTo(SCREEN_W / 2 - 8, SCREEN_H / 2);
+ctx.moveTo(SCREEN_W / 2 + 8, SCREEN_H / 2);
+ctx.lineTo(SCREEN_W / 2 + 26, SCREEN_H / 2);
+ctx.moveTo(SCREEN_W / 2, SCREEN_H / 2 - 26);
+ctx.lineTo(SCREEN_W / 2, SCREEN_H / 2 - 8);
+ctx.moveTo(SCREEN_W / 2, SCREEN_H / 2 + 8);
+ctx.lineTo(SCREEN_W / 2, SCREEN_H / 2 + 26);
+}
+ctx.stroke();
+ctx.fillStyle = '#ff4444';
+ctx.beginPath();
+ctx.arc(SCREEN_W / 2, SCREEN_H / 2, 2, 0, Math.PI * 2);
+ctx.fill();
+} else {
+ctx.strokeStyle = '#0f0';
+ctx.lineWidth = 2;
+ctx.beginPath();
+ctx.moveTo(SCREEN_W / 2 - 12, SCREEN_H / 2);
+ctx.lineTo(SCREEN_W / 2 + 12, SCREEN_H / 2);
+ctx.moveTo(SCREEN_W / 2, SCREEN_H / 2 - 12);
+ctx.lineTo(SCREEN_W / 2, SCREEN_H / 2 + 12);
+ctx.stroke();
+}
+for (const ft of floatingTexts) {
+ctx.save();
+ctx.globalAlpha = ft.alpha;
+ctx.fillStyle = ft.color;
+ctx.font = 'bold 18px sans-serif';
+ctx.textAlign = 'center';
+ctx.fillText(ft.text, ft.x, ft.y);
+ctx.restore();
+}
+if (damageFlash > 0) {
+ctx.fillStyle = 'rgba(255, 0, 0, ' + (damageFlash * 0.035) + ')';
+ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+}
+if (healFlash > 0) {
+ctx.fillStyle = 'rgba(46, 204, 113, ' + (healFlash * 0.025) + ')';
+ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+}
+if (gameOver) {
+ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
+ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+ctx.fillStyle = '#ff4444';
+ctx.font = 'bold 44px sans-serif';
+ctx.textAlign = 'center';
+ctx.fillText('GAME OVER', SCREEN_W / 2, SCREEN_H / 2 - 30);
+ctx.fillStyle = '#fff';
+ctx.font = '20px sans-serif';
+ctx.fillText('Survived: DAY ' + day + ' | Final Score: ' + score + ' pts', SCREEN_W / 2, SCREEN_H / 2 + 12);
+ctx.font = '16px sans-serif';
+ctx.fillStyle = '#ccc';
+ctx.fillText('Press [Enter] to Restart', SCREEN_W / 2, SCREEN_H / 2 + 48);
+}
+}
+function updateUI() {
+const stats = getPlayerStats();
+const wState = player.weapons[player.curWeaponIdx];
+const wDef = WEAPON_DEFS[player.curWeaponIdx];
+enemyCountEl.textContent = enemies.filter(e => e.alive).length;
+scoreEl.textContent = score;
+hpTextEl.textContent = player.hp;
+maxHpTextEl.textContent = stats.maxHp;
+dayTextEl.textContent = day;
+weaponNameTextEl.textContent = wState.roll.displayName;
+weaponNameTextEl.style.color = wState.roll.rarity.color;
+magTextEl.textContent = wState.mag;
+reserveTextEl.textContent = wState.reserve;
+ammoTypeTextEl.textContent = wDef.ammoName;
+aimDmgTextEl.textContent = 'DMG ' + stats.aimDmg;
+statSummaryEl.textContent = 'ATK ' + stats.normalDmg + ' | DEF ' + stats.defensePct + '% | ROF +' + stats.fireRatePct + '%';
+eqArmorTextEl.textContent = 'Armor: ' + (player.equipped.armor ? player.equipped.armor.name : 'None');
+eqArmorTextEl.style.color = player.equipped.armor ? player.equipped.armor.color : '#5dade2';
+eqBarrelTextEl.textContent = 'Barrel: ' + (player.equipped.barrel ? player.equipped.barrel.name : 'None');
+eqBarrelTextEl.style.color = player.equipped.barrel ? player.equipped.barrel.color : '#bb8fce';
+eqSubTextEl.textContent = 'Gadget: ' + (player.equipped.sub ? player.equipped.sub.name : 'None');
+eqSubTextEl.style.color = player.equipped.sub ? player.equipped.sub.color : '#f5b041';
+if (player.reloadTimer > 0) {
+reloadWarnEl.textContent = 'Reloading...';
+magTextEl.style.color = '#ffeb3b';
+} else if (wState.mag <= Math.max(2, Math.floor(getWeaponMaxMag(player.curWeaponIdx) * 0.2))) {
+reloadWarnEl.textContent = wState.reserve > 0 ? '[R] Reload Recommended' : 'Out of ' + wDef.ammoName + '!';
+magTextEl.style.color = '#ff4444';
+} else {
+reloadWarnEl.textContent = '';
+magTextEl.style.color = '#fff';
+}
+const ratio = Math.min(100, (player.hp / stats.maxHp) * 100);
+hpBarEl.style.width = ratio + '%';
+hpBarEl.style.background = ratio > 50 ? '#2ecc71' : ratio > 25 ? '#f1c40f' : '#e74c3c';
+}
+function gameLoop() {
+update();
+render();
+requestAnimationFrame(gameLoop);
+}
+initGame();
+gameLoop();
+
+</script>
+</body>
+</html>
